@@ -1,0 +1,5 @@
+Alice;420;3;9
+Karim;350;2;8
+Sofia;280;2;7
+Yassine;190;1;6
+Lina;150;1;5
