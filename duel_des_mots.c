@@ -2,7 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-#include <time.h>
 
 #define TAILLE_TEXTE 50   
 #define MAX_SCORES   100  
@@ -32,7 +31,7 @@ void afficher_mots_trouves(liste_t liste);
 void tronquer(liste_t *liste, int n);
 
 void free_list(liste_t liste);
-int supprimer_element(liste_t *liste, element_t *cible);
+element_t *retirer_dernier(liste_t *liste);
 
 #define TAILLE_MOT        50  
 #define LONGUEUR_MIN_MOT   2  
@@ -64,43 +63,6 @@ int mots_formables(bintree_t arbre, const int dispo[26], liste_t *resultat);
 
 void free_tree(bintree_t arbre);
 
-typedef struct pile_element {
-    void *contenu;
-    struct pile_element *suivant;
-} pile_element_t;
-
-typedef struct {
-    pile_element_t *sommet;
-    unsigned nb_valeurs;
-} pile_t;
-
-pile_t *pile_nouvelle(void);
-void pile_liberer(pile_t *pile);
-int pile_empiler(pile_t *pile, void *valeur);
-void *pile_depiler(pile_t *pile);
-void *pile_sommet(pile_t *pile);
-unsigned pile_taille(pile_t *pile);
-int pile_est_vide(pile_t *pile);
-
-typedef struct file_element {
-    void *contenu;
-    struct file_element *suivant;
-} file_element_t;
-
-typedef struct {
-    file_element_t *tete;
-    file_element_t *queue;
-    unsigned nb_valeurs;
-} file_t;
-
-file_t *file_nouvelle(void);
-void file_liberer(file_t *file);
-int file_envoyer(file_t *file, void *valeur);
-void *file_recevoir(file_t *file);
-void *file_premier(file_t *file);
-unsigned file_taille(file_t *file);
-int file_est_vide(file_t *file);
-
 #define MAX_LETTRES            9   
 #define POINTS_PAR_LETTRE     10   
 #define BONUS_TIRAGE_COMPLET  50   
@@ -121,7 +83,6 @@ typedef struct {
     int nb_indices;   
     int a_termine;    
     liste_t trouves;  
-    pile_t *historique;
 } joueur_t;
 
 int lire_ligne(char *buf, int taille);
@@ -150,21 +111,18 @@ int ajouter_mot_fichier(const char *chemin, const char *mot);
 
 liste_t charger_scores(const char *chemin);
 
-int sauvegarder_scores(const char *chemin, liste_t scores);
-
 int enregistrer_score(const char *chemin, const char *nom, int score,
                       int difficulte, int nb_mots);
 
-int supprimer_element(liste_t *liste, element_t *cible);
 
 element_t *creer_element(const char *texte, int score, int difficulte, int nb_mots)
 {
     element_t *e = (element_t *)malloc(sizeof(element_t));
     if (e == NULL) {
-        fprintf(stderr, "Erreur : allocation memoire impossible (creer_element).\n");
+        printf("Erreur : allocation memoire impossible (creer_element).\n");
         return NULL;
     }
-    snprintf(e->texte, sizeof e->texte, "%s", texte);
+    strcpy(e->texte, texte);
     e->score = score;
     e->difficulte = difficulte;
     e->nb_mots = nb_mots;
@@ -275,36 +233,32 @@ void free_list(liste_t liste)
     }
 }
 
-int supprimer_element(liste_t *liste, element_t *cible)
+element_t *retirer_dernier(liste_t *liste)
 {
-    element_t *courant;
-    element_t *precedent = NULL;
+    element_t *courant, *precedent = NULL;
 
-    if (liste == NULL || cible == NULL)
-        return 0;
+    if (liste == NULL || *liste == NULL)
+        return NULL;
     courant = *liste;
-    while (courant != NULL && courant != cible) {
+    while (courant->suivant != NULL) {
         precedent = courant;
         courant = courant->suivant;
     }
-    if (courant == NULL)
-        return 0;
     if (precedent == NULL)
-        *liste = courant->suivant;
+        *liste = NULL;
     else
-        precedent->suivant = courant->suivant;
-    free(courant);
-    return 1;
+        precedent->suivant = NULL;
+    return courant;
 }
 
 node_t *new_node(const char *mot)
 {
     node_t *n = (node_t *)malloc(sizeof(node_t));
     if (n == NULL) {
-        fprintf(stderr, "Erreur : allocation memoire impossible (new_node).\n");
+        printf("Erreur : allocation memoire impossible (new_node).\n");
         return NULL;
     }
-    snprintf(n->mot, sizeof n->mot, "%s", mot);
+    strcpy(n->mot, mot);
     n->fils_gauche = NULL;
     n->fils_droit = NULL;
     return n;
@@ -428,165 +382,6 @@ void free_tree(bintree_t arbre)
     free(arbre);
 }
 
-pile_t *pile_nouvelle(void)
-{
-    pile_t *pile = malloc(sizeof(pile_t));
-    if (pile == NULL)
-        return NULL;
-    pile->sommet = NULL;
-    pile->nb_valeurs = 0;
-    return pile;
-}
-
-void pile_liberer(pile_t *pile)
-{
-    pile_element_t *courant;
-    pile_element_t *suivant;
-
-    if (pile == NULL)
-        return;
-    courant = pile->sommet;
-    while (courant != NULL) {
-        suivant = courant->suivant;
-        free(courant);
-        courant = suivant;
-    }
-    free(pile);
-}
-
-int pile_empiler(pile_t *pile, void *valeur)
-{
-    pile_element_t *nouveau;
-
-    if (pile == NULL)
-        return -1;
-    nouveau = malloc(sizeof(pile_element_t));
-    if (nouveau == NULL)
-        return -1;
-    nouveau->contenu = valeur;
-    nouveau->suivant = pile->sommet;
-    pile->sommet = nouveau;
-    pile->nb_valeurs++;
-    return 0;
-}
-
-void *pile_depiler(pile_t *pile)
-{
-    pile_element_t *element;
-    void *valeur;
-
-    if (pile == NULL || pile->sommet == NULL)
-        return NULL;
-    element = pile->sommet;
-    valeur = element->contenu;
-    pile->sommet = element->suivant;
-    pile->nb_valeurs--;
-    free(element);
-    return valeur;
-}
-
-void *pile_sommet(pile_t *pile)
-{
-    if (pile == NULL || pile->sommet == NULL)
-        return NULL;
-    return pile->sommet->contenu;
-}
-
-unsigned pile_taille(pile_t *pile)
-{
-    if (pile == NULL)
-        return 0;
-    return pile->nb_valeurs;
-}
-
-int pile_est_vide(pile_t *pile)
-{
-    return pile == NULL || pile->nb_valeurs == 0;
-}
-
-file_t *file_nouvelle(void)
-{
-    file_t *file = malloc(sizeof(file_t));
-    if (file == NULL)
-        return NULL;
-    file->tete = NULL;
-    file->queue = NULL;
-    file->nb_valeurs = 0;
-    return file;
-}
-
-void file_liberer(file_t *file)
-{
-    file_element_t *courant;
-    file_element_t *suivant;
-
-    if (file == NULL)
-        return;
-    courant = file->tete;
-    while (courant != NULL) {
-        suivant = courant->suivant;
-        free(courant);
-        courant = suivant;
-    }
-    free(file);
-}
-
-int file_envoyer(file_t *file, void *valeur)
-{
-    file_element_t *nouveau;
-
-    if (file == NULL)
-        return -1;
-    nouveau = malloc(sizeof(file_element_t));
-    if (nouveau == NULL)
-        return -1;
-    nouveau->contenu = valeur;
-    nouveau->suivant = NULL;
-    if (file->queue != NULL)
-        file->queue->suivant = nouveau;
-    else
-        file->tete = nouveau;
-    file->queue = nouveau;
-    file->nb_valeurs++;
-    return 0;
-}
-
-void *file_recevoir(file_t *file)
-{
-    file_element_t *element;
-    void *valeur;
-
-    if (file == NULL || file->tete == NULL)
-        return NULL;
-    element = file->tete;
-    valeur = element->contenu;
-    file->tete = element->suivant;
-    file->nb_valeurs--;
-    if (file->tete == NULL)
-        file->queue = NULL;
-    free(element);
-    return valeur;
-}
-
-void *file_premier(file_t *file)
-{
-    if (file == NULL || file->tete == NULL)
-        return NULL;
-    return file->tete->contenu;
-}
-
-unsigned file_taille(file_t *file)
-{
-    if (file == NULL)
-        return 0;
-    return file->nb_valeurs;
-}
-
-int file_est_vide(file_t *file)
-{
-    return file == NULL || file->nb_valeurs == 0;
-}
-
 #define MIN_SOLUTIONS  3    
 #define MAX_ESSAIS     500  
 #define NB_MOTS_MANQUES 8   
@@ -596,53 +391,40 @@ static const char CONSONNES[]  = "RRRSSSTTTNNNLLLDDCCMMPPBFGHVJQXZ";
 
 int lire_ligne(char *buf, int taille)
 {
-    size_t len;
-    int ligne_complete;
+    int longueur, ligne_complete;
 
     if (fgets(buf, taille, stdin) == NULL) {
         buf[0] = '\0';
         return 0;
     }
-
-    len = strlen(buf);
-    ligne_complete = (len > 0 && buf[len - 1] == '\n');
-
-    while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
-        len--;
-        buf[len] = '\0';
-    }
-
-    
+    longueur = (int)strlen(buf);
+    ligne_complete = longueur > 0 && buf[longueur - 1] == '\n';
+    while (longueur > 0 && (buf[longueur - 1] == '\n' || buf[longueur - 1] == '\r'))
+        buf[--longueur] = '\0';
     if (!ligne_complete) {
         int c;
-        while ((c = getchar()) != '\n' && c != EOF) {
-            
-        }
+        while ((c = getchar()) != '\n' && c != EOF)
+            ;
     }
     return 1;
 }
 
 int normaliser_mot(char *mot)
 {
-    size_t debut = 0;
-    size_t fin = strlen(mot);
-    size_t i, n;
+    int debut = 0, fin = (int)strlen(mot), i;
 
     while (fin > 0 && isspace((unsigned char)mot[fin - 1]))
         fin--;
     while (debut < fin && isspace((unsigned char)mot[debut]))
         debut++;
-
     if (debut == fin) {
         mot[0] = '\0';
         return 0;
     }
-
-    n = fin - debut;
-    memmove(mot, mot + debut, n);
-    mot[n] = '\0';
-
-    for (i = 0; i < n; i++) {
+    for (i = 0; debut + i < fin; i++)
+        mot[i] = mot[debut + i];
+    mot[i] = '\0';
+    for (i = 0; mot[i] != '\0'; i++) {
         if (!isalpha((unsigned char)mot[i]))
             return 0;
         mot[i] = (char)toupper((unsigned char)mot[i]);
@@ -679,27 +461,23 @@ static int nb_voyelles_difficulte(int difficulte)
 
 static void tirer_lettres(tirage_t *t, int difficulte)
 {
+    /* Tirage cyclique, sans fonction aleatoire hors du cours. */
+    static int numero = 0;
     int nb = nb_lettres_difficulte(difficulte);
     int nv = nb_voyelles_difficulte(difficulte);
-    int nbv_pool = (int)(sizeof VOYELLES - 1);
-    int nbc_pool = (int)(sizeof CONSONNES - 1);
-    int i, j;
-    char tmp;
+    int nbv_pool = (int)sizeof VOYELLES - 1;
+    int nbc_pool = (int)sizeof CONSONNES - 1;
+    int i, iv = 0, ic = 0;
 
     t->nb = nb;
-    for (i = 0; i < nv; i++)
-        t->lettres[i] = VOYELLES[rand() % nbv_pool];
-    for (i = nv; i < nb; i++)
-        t->lettres[i] = CONSONNES[rand() % nbc_pool];
-    t->lettres[nb] = '\0';
-
-    for (i = nb - 1; i > 0; i--) {
-        j = rand() % (i + 1);
-        tmp = t->lettres[i];
-        t->lettres[i] = t->lettres[j];
-        t->lettres[j] = tmp;
+    for (i = 0; i < nb; i++) {
+        if ((i + numero) % nb < nv)
+            t->lettres[i] = VOYELLES[(numero + 3 * iv++) % nbv_pool];
+        else
+            t->lettres[i] = CONSONNES[(numero + 5 * ic++) % nbc_pool];
     }
-
+    numero++;
+    t->lettres[nb] = '\0';
     for (i = 0; i < 26; i++)
         t->dispo[i] = 0;
     for (i = 0; i < nb; i++)
@@ -755,18 +533,11 @@ int init_joueur(joueur_t *joueur, const char *nom)
 {
     if (joueur == NULL)
         return 0;
-
-    snprintf(joueur->nom, sizeof joueur->nom, "%s", nom);
+    strcpy(joueur->nom, nom);
     joueur->score = 0;
     joueur->nb_indices = 0;
     joueur->a_termine = 0;
     joueur->trouves = NULL;
-    joueur->historique = pile_nouvelle();
-
-    if (joueur->historique == NULL) {
-        fprintf(stderr, "Erreur : impossible d'allouer l'historique du joueur.\n");
-        return 0;
-    }
     return 1;
 }
 
@@ -774,8 +545,6 @@ void liberer_joueur(joueur_t *joueur)
 {
     free_list(joueur->trouves);
     joueur->trouves = NULL;
-    pile_liberer(joueur->historique);
-    joueur->historique = NULL;
 }
 
 static void afficher_aide_commandes(void)
@@ -841,13 +610,6 @@ static void traiter_mot(joueur_t *j, const char *mot, const tirage_t *t, bintree
             printf("  Erreur memoire : le mot n'a pas pu etre enregistre.\n");
             return;
         }
-        if (j->historique != NULL) {
-            element_t *dernier = j->trouves;
-            while (dernier->suivant != NULL)
-                dernier = dernier->suivant;
-            if (pile_empiler(j->historique, dernier) != 0)
-                printf("  Historique indisponible pour ce mot.\n");
-        }
         j->score += points;
         printf("  [OK] %s : +%d points !\n", mot, points);
         if (longueur == t->nb)
@@ -883,12 +645,12 @@ static void tour_joueur(joueur_t *j, const tirage_t *t, bintree_t dict, liste_t 
             continue;
         }
         if (saisie[0] == '-') {
-            element_t *dernier = (element_t *)pile_depiler(j->historique);
+            element_t *dernier = retirer_dernier(&j->trouves);
             if (dernier == NULL) {
                 printf("  Aucun mot a annuler.\n");
             } else {
                 j->score -= dernier->score;
-                supprimer_element(&j->trouves, dernier);
+                free(dernier);
                 printf("  Dernier mot annule. Score actuel : %d points.\n", j->score);
             }
             continue;
@@ -968,27 +730,10 @@ void jouer_partie(bintree_t dict, int difficulte, int nb_joueurs, joueur_t joueu
 {
     tirage_t tirage;
     liste_t solutions = NULL;
-    file_t *tours;
-    int i;
+    int actifs = nb_joueurs, i = 0;
 
     generer_tirage(&tirage, difficulte, dict);
     mots_formables(dict, tirage.dispo, &solutions);
-
-    tours = file_nouvelle();
-    if (tours == NULL) {
-        printf("Erreur memoire : impossible de creer la file des tours.\n");
-        free_list(solutions);
-        return;
-    }
-    for (i = 0; i < nb_joueurs; i++) {
-        if (!joueurs[i].a_termine && file_envoyer(tours, &joueurs[i]) != 0) {
-            printf("Erreur memoire : impossible d'ajouter un joueur a la file.\n");
-            file_liberer(tours);
-            free_list(solutions);
-            return;
-        }
-    }
-
     printf("\n=========================================================\n");
     printf("  MANCHE %s - %d lettres - %s\n", nom_difficulte(difficulte),
            tirage.nb, nb_joueurs == 2 ? "mode DUEL" : "mode SOLO");
@@ -996,21 +741,18 @@ void jouer_partie(bintree_t dict, int difficulte, int nb_joueurs, joueur_t joueu
     afficher_tirage(&tirage);
     afficher_aide_commandes();
 
-    while (!file_est_vide(tours)) {
-        joueur_t *courant = (joueur_t *)file_recevoir(tours);
-        if (courant == NULL)
-            break;
-        if (nb_joueurs > 1)
-            printf("\n>>> Au tour de %s <<<\n", courant->nom);
-        tour_joueur(courant, &tirage, dict, solutions);
-        if (!courant->a_termine && file_envoyer(tours, courant) != 0) {
-            printf("Erreur memoire : impossible de renouveler le tour.\n");
-            courant->a_termine = 1;
+    while (actifs > 0) {
+        joueur_t *courant = &joueurs[i];
+        if (!courant->a_termine) {
+            if (nb_joueurs > 1)
+                printf("\n>>> Au tour de %s <<<\n", courant->nom);
+            tour_joueur(courant, &tirage, dict, solutions);
+            if (courant->a_termine)
+                actifs--;
         }
+        i = (i + 1) % nb_joueurs;
     }
-
     afficher_recapitulatif(joueurs, nb_joueurs, &tirage, solutions);
-    file_liberer(tours);
     free_list(solutions);
 }
 
@@ -1024,7 +766,7 @@ int charger_dictionnaire(const char *chemin, bintree_t *dict)
         return -1;
 
     while (fgets(ligne, sizeof ligne, f) != NULL) {
-        size_t longueur;
+        int longueur;
 
         
         if (strchr(ligne, '\n') == NULL && !feof(f)) {
@@ -1038,7 +780,7 @@ int charger_dictionnaire(const char *chemin, bintree_t *dict)
         if (!normaliser_mot(ligne))
             continue; 
 
-        longueur = strlen(ligne);
+        longueur = (int)strlen(ligne);
         if (longueur >= LONGUEUR_MIN_MOT && longueur < TAILLE_MOT) {
             int ajoute = 0;
             *dict = insert(*dict, ligne, &ajoute);
@@ -1057,65 +799,18 @@ int charger_dictionnaire(const char *chemin, bintree_t *dict)
 
 int ajouter_mot_fichier(const char *chemin, const char *mot)
 {
-    FILE *source;
-    FILE *destination;
-    char *chemin_temp;
-    char tampon[4096];
-    size_t lus;
-    size_t longueur;
-    int dernier = '\n';
+    FILE *f;
     int ok = 1;
 
     if (chemin == NULL || mot == NULL)
         return 0;
-
-    longueur = strlen(chemin);
-    chemin_temp = (char *)malloc(longueur + 5);
-    if (chemin_temp == NULL)
+    f = fopen(chemin, "a");
+    if (f == NULL)
         return 0;
-    snprintf(chemin_temp, longueur + 5, "%s.tmp", chemin);
-
-    source = fopen(chemin, "rb");
-    if (source == NULL) {
-        free(chemin_temp);
-        return 0;
-    }
-    destination = fopen(chemin_temp, "wb");
-    if (destination == NULL) {
-        fclose(source);
-        free(chemin_temp);
-        return 0;
-    }
-
-    while ((lus = fread(tampon, 1, sizeof tampon, source)) > 0) {
-        if (fwrite(tampon, 1, lus, destination) != lus) {
-            ok = 0;
-            break;
-        }
-        dernier = (unsigned char)tampon[lus - 1];
-    }
-    if (ferror(source))
+    if (fprintf(f, "\n%s\n", mot) < 0)
         ok = 0;
-    if (fclose(source) != 0)
+    if (fclose(f) != 0)
         ok = 0;
-
-    if (ok && dernier != '\n' && fputc('\n', destination) == EOF)
-        ok = 0;
-    if (ok && (fwrite(mot, 1, strlen(mot), destination) != strlen(mot) ||
-               fputc('\n', destination) == EOF))
-        ok = 0;
-    if (fflush(destination) != 0 || ferror(destination))
-        ok = 0;
-    if (fclose(destination) != 0)
-        ok = 0;
-
-    /* Remplacement atomique : l'ancien dictionnaire reste intact en cas d'echec. */
-    if (ok && rename(chemin_temp, chemin) != 0)
-        ok = 0;
-    if (!ok)
-        remove(chemin_temp);
-
-    free(chemin_temp);
     return ok;
 }
 
@@ -1123,139 +818,87 @@ liste_t charger_scores(const char *chemin)
 {
     FILE *f = fopen(chemin, "r");
     liste_t scores = NULL;
-    char ligne[128];
+    char nom[TAILLE_TEXTE];
+    int score, difficulte, nb_mots;
 
     if (f == NULL)
-        return NULL; 
-
-    while (fgets(ligne, sizeof ligne, f) != NULL) {
-        char nom[TAILLE_TEXTE];
-        int score, difficulte, nb_mots;
-
-        if (sscanf(ligne, "%49[^;];%d;%d;%d", nom, &score, &difficulte, &nb_mots) == 4) {
-            if (!inserer_trie(&scores, nom, score, difficulte, nb_mots))
-                break; 
-        }
+        return NULL;
+    while (fscanf(f, " %49[^;];%d;%d;%d", nom, &score, &difficulte, &nb_mots) == 4) {
+        if (!inserer_trie(&scores, nom, score, difficulte, nb_mots))
+            break;
+        tronquer(&scores, MAX_SCORES);
     }
-
     fclose(f);
     return scores;
-}
-
-int sauvegarder_scores(const char *chemin, liste_t scores)
-{
-    FILE *f;
-    element_t *e;
-    char *chemin_temp;
-    size_t longueur;
-    int ok = 1;
-
-    if (chemin == NULL)
-        return 0;
-
-    longueur = strlen(chemin);
-    chemin_temp = (char *)malloc(longueur + 5);
-    if (chemin_temp == NULL)
-        return 0;
-    snprintf(chemin_temp, longueur + 5, "%s.tmp", chemin);
-
-    f = fopen(chemin_temp, "w");
-    if (f == NULL) {
-        free(chemin_temp);
-        return 0;
-    }
-
-    for (e = scores; e != NULL; e = e->suivant) {
-        if (fprintf(f, "%s;%d;%d;%d\n", e->texte, e->score,
-                    e->difficulte, e->nb_mots) < 0) {
-            ok = 0;
-            break;
-        }
-    }
-
-    if (fflush(f) != 0 || ferror(f))
-        ok = 0;
-    if (fclose(f) != 0)
-        ok = 0;
-
-    /* Le fichier existant n'est remplace que si le fichier temporaire est complet. */
-    if (ok && rename(chemin_temp, chemin) != 0)
-        ok = 0;
-    if (!ok)
-        remove(chemin_temp);
-
-    free(chemin_temp);
-    return ok;
 }
 
 int enregistrer_score(const char *chemin, const char *nom, int score,
                       int difficulte, int nb_mots)
 {
+    FILE *f;
     char nom_propre[TAILLE_TEXTE];
-    liste_t scores;
-    int ok;
-    size_t i;
+    int i, ok = 1;
 
-    
-    snprintf(nom_propre, sizeof nom_propre, "%s", nom);
+    if (chemin == NULL || nom == NULL)
+        return 0;
+    strcpy(nom_propre, nom);
     for (i = 0; nom_propre[i] != '\0'; i++)
         if (nom_propre[i] == ';')
             nom_propre[i] = '_';
-
-    scores = charger_scores(chemin);
-    if (!inserer_trie(&scores, nom_propre, score, difficulte, nb_mots)) {
-        free_list(scores);
+    /* Le mode ajout conserve les anciens scores. */
+    f = fopen(chemin, "a");
+    if (f == NULL)
         return 0;
-    }
-
-    tronquer(&scores, MAX_SCORES);
-    ok = sauvegarder_scores(chemin, scores);
-    free_list(scores);
+    if (fprintf(f, "%s;%d;%d;%d\n", nom_propre, score, difficulte, nb_mots) < 0)
+        ok = 0;
+    if (fclose(f) != 0)
+        ok = 0;
     return ok;
 }
 
 static int lire_entier(const char *invite, int min, int max)
 {
-    char buf[64];
-    char *fin;
-    long v;
+    char buf[64], *p;
+    int chiffres, valeur;
 
     while (1) {
         printf("%s", invite);
         if (!lire_ligne(buf, (int)sizeof buf))
             return -1;
-
-        v = strtol(buf, &fin, 10);
-        while (isspace((unsigned char)*fin))
-            fin++;
-
-        if (fin != buf && *fin == '\0' && v >= min && v <= max)
-            return (int)v;
-
+        p = buf;
+        while (isspace((unsigned char)*p)) p++;
+        if (*p == '+' || *p == '-') p++;
+        chiffres = 0;
+        while (isdigit((unsigned char)*p)) { p++; chiffres++; }
+        while (isspace((unsigned char)*p)) p++;
+        if (chiffres > 0 && chiffres <= 9 && *p == '\0') {
+            valeur = atoi(buf);
+            if (valeur >= min && valeur <= max)
+                return valeur;
+        }
         printf("  Choix invalide : entrez un nombre entre %d et %d.\n", min, max);
     }
 }
 
-static void lire_nom(const char *invite, const char *defaut, char *nom, size_t taille)
+static void lire_nom(const char *invite, const char *defaut, char *nom, int taille)
 {
     char buf[64];
-    size_t debut = 0;
-    size_t fin;
+    int debut = 0, fin, i;
 
     printf("%s", invite);
     if (!lire_ligne(buf, (int)sizeof buf))
         buf[0] = '\0';
-
-    fin = strlen(buf);
-    while (fin > 0 && isspace((unsigned char)buf[fin - 1]))
-        fin--;
-    while (debut < fin && isspace((unsigned char)buf[debut]))
-        debut++;
-
-    if (debut == fin)
-        snprintf(nom, taille, "%s", defaut);
-    else
-        snprintf(nom, taille, "%.*s", (int)(fin - debut), buf + debut);
+    fin = (int)strlen(buf);
+    while (fin > 0 && isspace((unsigned char)buf[fin - 1])) fin--;
+    while (debut < fin && isspace((unsigned char)buf[debut])) debut++;
+    if (debut == fin) {
+        for (i = 0; i < taille - 1 && defaut[i] != '\0'; i++)
+            nom[i] = defaut[i];
+    } else {
+        for (i = 0; i < taille - 1 && debut < fin; i++, debut++)
+            nom[i] = buf[debut];
+    }
+    nom[i] = '\0';
 }
 
 static void afficher_regles(void)
@@ -1439,20 +1082,18 @@ int main(void)
     int nb_mots;
     int choix;
 
-    srand((unsigned int)time(NULL));
-
     nb_mots = charger_dictionnaire(FICHIER_DICTIONNAIRE, &dict);
     if (nb_mots < 0) {
-        fprintf(stderr, "Erreur : impossible de charger '%s' "
-                        "(fichier introuvable ou memoire insuffisante).\n",
-                FICHIER_DICTIONNAIRE);
+        printf("Erreur : impossible de charger '%s' "
+               "(fichier introuvable ou memoire insuffisante).\n",
+               FICHIER_DICTIONNAIRE);
         free_tree(dict);
-        return EXIT_FAILURE;
+        return 1;
     }
     if (nb_mots == 0) {
-        fprintf(stderr, "Erreur : le dictionnaire '%s' est vide.\n", FICHIER_DICTIONNAIRE);
+        printf("Erreur : le dictionnaire '%s' est vide.\n", FICHIER_DICTIONNAIRE);
         free_tree(dict);
-        return EXIT_FAILURE;
+        return 1;
     }
 
     printf("=========================================\n");
@@ -1482,5 +1123,5 @@ int main(void)
 
     free_tree(dict);
     printf("\nA bientot !\n");
-    return EXIT_SUCCESS;
+    return 0;
 }
