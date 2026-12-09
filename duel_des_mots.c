@@ -3,252 +3,302 @@
 #include <string.h>
 #include <ctype.h>
 
-#define TAILLE_TEXTE 50   
-#define MAX_SCORES   100  
+#define TAILLE_TEXTE 50
+#define TAILLE_MOT 50
+#define MAX_SCORES 100
+#define MAX_STACK_SIZE 1000
+#define MAX_JOUEURS 2
+#define LONGUEUR_MIN_MOT 2
+#define NB_COLONNES 6
+#define MAX_LETTRES 9
+#define POINTS_PAR_LETTRE 10
+#define BONUS_TIRAGE_COMPLET 50
+#define COUT_INDICE 10
+#define TAILLE_NOM 30
+#define FICHIER_DICTIONNAIRE "dictionnaire.txt"
+#define FICHIER_SCORES "scores.txt"
 
-typedef struct element {
-    char texte[TAILLE_TEXTE];
+#define FACILE 1
+#define MOYEN 2
+#define DIFFICILE 3
+
+typedef struct mot_trouve {
+    char mot[TAILLE_MOT];
+    int points;
+    struct mot_trouve *suivant;
+} mot_trouve_t;
+
+typedef mot_trouve_t *liste_mots_t;
+
+typedef struct score {
+    char nom[TAILLE_TEXTE];
     int score;
     int difficulte;
     int nb_mots;
-    struct element *suivant;
-} element_t;
+    struct score *suivant;
+} score_t;
 
-typedef element_t *liste_t;
+typedef score_t *liste_scores_t;
 
-element_t *creer_element(const char *texte, int score, int difficulte, int nb_mots);
-
-int ajouter_fin(liste_t *liste, const char *texte, int score, int difficulte, int nb_mots);
-
-int inserer_trie(liste_t *liste, const char *texte, int score, int difficulte, int nb_mots);
-
-int rechercher_mot(liste_t liste, const char *texte);
-
-int taille_liste(liste_t liste);
-
-void afficher_mots_trouves(liste_t liste);
-
-void tronquer(liste_t *liste, int n);
-
-void free_list(liste_t liste);
-element_t *retirer_dernier(liste_t *liste);
-
-#define TAILLE_MOT        50  
-#define LONGUEUR_MIN_MOT   2  
-#define NB_COLONNES        6  
+typedef struct {
+    mot_trouve_t *valeurs[MAX_STACK_SIZE];
+    int nb_valeurs;
+} pile_mots_t;
 
 typedef struct node {
-    char mot[50];
+    char mot[TAILLE_MOT];
     struct node *fils_gauche;
     struct node *fils_droit;
 } node_t;
 
 typedef node_t *bintree_t;
 
-node_t *new_node(const char *mot);
-
-bintree_t insert(bintree_t arbre, const char *mot, int *ajoute);
-
-int existe_elt(bintree_t arbre, const char *mot);
-
-void parcours_infixe(bintree_t arbre, int *compteur);
-
-int nb_noeuds(bintree_t arbre);
-
-int hauteur(bintree_t arbre);
-
-int mot_formable(const char *mot, const int dispo[26]);
-
-int mots_formables(bintree_t arbre, const int dispo[26], liste_t *resultat);
-
-void free_tree(bintree_t arbre);
-
-#define MAX_LETTRES            9   
-#define POINTS_PAR_LETTRE     10   
-#define BONUS_TIRAGE_COMPLET  50   
-#define COUT_INDICE           10   
-#define TAILLE_NOM            30   
-
-typedef enum { FACILE = 1, MOYEN = 2, DIFFICILE = 3 } difficulte_t;
-
 typedef struct {
-    char lettres[MAX_LETTRES + 1]; 
-    int nb;                        
-    int dispo[26];                 
+    char lettres[MAX_LETTRES + 1];
+    int nb;
+    int dispo[26];
 } tirage_t;
 
 typedef struct {
     char nom[TAILLE_NOM];
     int score;
-    int nb_indices;   
-    int a_termine;    
-    liste_t trouves;  
+    int nb_indices;
+    int a_termine;
+    liste_mots_t trouves;
+    pile_mots_t historique;
 } joueur_t;
 
+typedef struct {
+    joueur_t *valeurs[MAX_JOUEURS];
+    int debut;
+    int fin;
+    int nb_valeurs;
+} file_tours_t;
+
 int lire_ligne(char *buf, int taille);
-
 int normaliser_mot(char *mot);
-
 int nb_lettres_difficulte(int difficulte);
 const char *nom_difficulte(int difficulte);
-
 void generer_tirage(tirage_t *tirage, int difficulte, bintree_t dict);
 void afficher_tirage(const tirage_t *tirage);
-
 int calculer_points(const char *mot, const tirage_t *tirage);
-
 int init_joueur(joueur_t *joueur, const char *nom);
 void liberer_joueur(joueur_t *joueur);
-
 void jouer_partie(bintree_t dict, int difficulte, int nb_joueurs, joueur_t joueurs[]);
 
-#define FICHIER_DICTIONNAIRE "dictionnaire.txt"
-#define FICHIER_SCORES       "scores.txt"
-
+node_t *new_node(const char *mot);
+bintree_t insert(bintree_t arbre, const char *mot, int *ajoute);
+int existe_elt(bintree_t arbre, const char *mot);
+void parcours_infixe(bintree_t arbre, int *compteur);
+int nb_noeuds(bintree_t arbre);
+int hauteur(bintree_t arbre);
+int mot_formable(const char *mot, const int dispo[26]);
+int mots_formables(bintree_t arbre, const int dispo[26], liste_mots_t *resultat);
+void free_tree(bintree_t arbre);
 int charger_dictionnaire(const char *chemin, bintree_t *dict);
-
 int ajouter_mot_fichier(const char *chemin, const char *mot);
 
-liste_t charger_scores(const char *chemin);
+mot_trouve_t *creer_mot_trouve(const char *mot, int points);
+int ajouter_mot_fin(liste_mots_t *liste, const char *mot, int points, mot_trouve_t **ajoute);
+int inserer_mot_trie(liste_mots_t *liste, const char *mot, int points);
+int rechercher_mot(liste_mots_t liste, const char *mot);
+int taille_liste_mots(liste_mots_t liste);
+void afficher_mots_trouves(liste_mots_t liste);
+mot_trouve_t *retirer_mot(liste_mots_t *liste, mot_trouve_t *cible);
+void liberer_mots(liste_mots_t liste);
 
+score_t *creer_score(const char *nom, int score, int difficulte, int nb_mots);
+int inserer_score_trie(liste_scores_t *scores, const char *nom, int score,
+                       int difficulte, int nb_mots);
+liste_scores_t tronquer_scores(liste_scores_t scores, int n);
+void liberer_scores(liste_scores_t scores);
+liste_scores_t charger_scores(const char *chemin);
 int enregistrer_score(const char *chemin, const char *nom, int score,
                       int difficulte, int nb_mots);
 
+void pile_initialiser(pile_mots_t *pile);
+int pile_empiler(pile_mots_t *pile, mot_trouve_t *mot);
+mot_trouve_t *pile_depiler(pile_mots_t *pile);
+int pile_est_vide(const pile_mots_t *pile);
 
-element_t *creer_element(const char *texte, int score, int difficulte, int nb_mots)
+void file_initialiser(file_tours_t *file);
+int file_envoyer(file_tours_t *file, joueur_t *joueur);
+joueur_t *file_recevoir(file_tours_t *file);
+int file_est_vide(const file_tours_t *file);
+
+static void afficher_aide_commandes(void);
+static void donner_indice(joueur_t *j, liste_mots_t solutions);
+static void traiter_mot(joueur_t *j, const char *mot, const tirage_t *t, bintree_t dict);
+static void tour_joueur(joueur_t *j, const tirage_t *t, bintree_t dict, liste_mots_t solutions);
+static int trouve_par_un_joueur(const joueur_t joueurs[], int nb_joueurs, const char *mot);
+static void afficher_recapitulatif(const joueur_t joueurs[], int nb_joueurs,
+                                  const tirage_t *t, liste_mots_t solutions);
+static int lire_entier(const char *invite, int min, int max);
+static void lire_nom(const char *invite, const char *defaut, char *nom, int taille);
+static void afficher_regles(void);
+static void afficher_hall_of_fame(void);
+static void menu_dictionnaire(bintree_t *dict);
+static void lancer_partie(bintree_t dict, int nb_joueurs);
+
+mot_trouve_t *creer_mot_trouve(const char *mot, int points)
 {
-    element_t *e = (element_t *)malloc(sizeof(element_t));
-    if (e == NULL) {
-        printf("Erreur : allocation memoire impossible (creer_element).\n");
+    mot_trouve_t *nouveau = (mot_trouve_t *)malloc(sizeof(mot_trouve_t));
+    if (nouveau == NULL)
         return NULL;
-    }
-    strcpy(e->texte, texte);
-    e->score = score;
-    e->difficulte = difficulte;
-    e->nb_mots = nb_mots;
-    e->suivant = NULL;
-    return e;
+    strcpy(nouveau->mot, mot);
+    nouveau->points = points;
+    nouveau->suivant = NULL;
+    return nouveau;
 }
 
-int ajouter_fin(liste_t *liste, const char *texte, int score, int difficulte, int nb_mots)
+int ajouter_mot_fin(liste_mots_t *liste, const char *mot, int points,
+                    mot_trouve_t **ajoute)
 {
-    element_t *e = creer_element(texte, score, difficulte, nb_mots);
-    element_t *courant;
+    mot_trouve_t *nouveau = creer_mot_trouve(mot, points);
+    mot_trouve_t *courant;
 
-    if (e == NULL)
+    if (nouveau == NULL)
         return 0;
-
-    if (*liste == NULL) {
-        *liste = e;
-        return 1;
+    if (*liste == NULL)
+        *liste = nouveau;
+    else {
+        courant = *liste;
+        while (courant->suivant != NULL)
+            courant = courant->suivant;
+        courant->suivant = nouveau;
     }
-    courant = *liste;
-    while (courant->suivant != NULL)
-        courant = courant->suivant;
-    courant->suivant = e;
+    if (ajoute != NULL)
+        *ajoute = nouveau;
     return 1;
 }
 
-int inserer_trie(liste_t *liste, const char *texte, int score, int difficulte, int nb_mots)
+int inserer_mot_trie(liste_mots_t *liste, const char *mot, int points)
 {
-    element_t *e = creer_element(texte, score, difficulte, nb_mots);
-    element_t **p;
+    mot_trouve_t *nouveau = creer_mot_trouve(mot, points);
+    mot_trouve_t **position = liste;
 
-    if (e == NULL)
+    if (nouveau == NULL)
         return 0;
-
-    
-    p = liste;
-    while (*p != NULL && (*p)->score >= score)
-        p = &(*p)->suivant;
-
-    e->suivant = *p;
-    *p = e;
+    while (*position != NULL && (*position)->points >= points)
+        position = &(*position)->suivant;
+    nouveau->suivant = *position;
+    *position = nouveau;
     return 1;
 }
 
-int rechercher_mot(liste_t liste, const char *texte)
+int rechercher_mot(liste_mots_t liste, const char *mot)
 {
-    element_t *courant = liste;
+    mot_trouve_t *courant = liste;
     while (courant != NULL) {
-        if (strcmp(courant->texte, texte) == 0)
+        if (strcmp(courant->mot, mot) == 0)
             return 1;
         courant = courant->suivant;
     }
     return 0;
 }
 
-int taille_liste(liste_t liste)
+int taille_liste_mots(liste_mots_t liste)
 {
     int n = 0;
-    element_t *courant = liste;
-    while (courant != NULL) {
+    while (liste != NULL) {
         n++;
-        courant = courant->suivant;
+        liste = liste->suivant;
     }
     return n;
 }
 
-void afficher_mots_trouves(liste_t liste)
+void afficher_mots_trouves(liste_mots_t liste)
 {
-    element_t *courant = liste;
-    if (courant == NULL) {
+    if (liste == NULL) {
         printf("  (aucun mot trouve)\n");
         return;
     }
-    while (courant != NULL) {
-        printf("  - %-10s %3d pts\n", courant->texte, courant->score);
-        courant = courant->suivant;
+    while (liste != NULL) {
+        printf("  - %-10s %3d pts\n", liste->mot, liste->points);
+        liste = liste->suivant;
     }
 }
 
-void tronquer(liste_t *liste, int n)
+mot_trouve_t *retirer_mot(liste_mots_t *liste, mot_trouve_t *cible)
 {
-    element_t *courant = *liste;
-    int i;
-
-    if (n <= 0) {
-        free_list(*liste);
-        *liste = NULL;
-        return;
-    }
-    
-    for (i = 1; i < n && courant != NULL; i++)
-        courant = courant->suivant;
-
-    if (courant != NULL) {
-        free_list(courant->suivant);
-        courant->suivant = NULL;
-    }
-}
-
-void free_list(liste_t liste)
-{
-    element_t *courant = liste;
-    element_t *suivant;
-    while (courant != NULL) {
-        suivant = courant->suivant;
-        free(courant);
-        courant = suivant;
-    }
-}
-
-element_t *retirer_dernier(liste_t *liste)
-{
-    element_t *courant, *precedent = NULL;
-
-    if (liste == NULL || *liste == NULL)
+    mot_trouve_t **position = liste;
+    if (liste == NULL || cible == NULL)
         return NULL;
-    courant = *liste;
-    while (courant->suivant != NULL) {
-        precedent = courant;
-        courant = courant->suivant;
+    while (*position != NULL && *position != cible)
+        position = &(*position)->suivant;
+    if (*position == NULL)
+        return NULL;
+    *position = cible->suivant;
+    cible->suivant = NULL;
+    return cible;
+}
+
+void liberer_mots(liste_mots_t liste)
+{
+    mot_trouve_t *suivant;
+    while (liste != NULL) {
+        suivant = liste->suivant;
+        free(liste);
+        liste = suivant;
     }
-    if (precedent == NULL)
-        *liste = NULL;
-    else
-        precedent->suivant = NULL;
-    return courant;
+}
+
+void pile_initialiser(pile_mots_t *pile)
+{
+    pile->nb_valeurs = 0;
+}
+
+int pile_empiler(pile_mots_t *pile, mot_trouve_t *mot)
+{
+    if (pile == NULL || pile->nb_valeurs >= MAX_STACK_SIZE)
+        return 0;
+    pile->valeurs[pile->nb_valeurs++] = mot;
+    return 1;
+}
+
+mot_trouve_t *pile_depiler(pile_mots_t *pile)
+{
+    if (pile == NULL || pile->nb_valeurs == 0)
+        return NULL;
+    return pile->valeurs[--pile->nb_valeurs];
+}
+
+int pile_est_vide(const pile_mots_t *pile)
+{
+    return pile == NULL || pile->nb_valeurs == 0;
+}
+
+void file_initialiser(file_tours_t *file)
+{
+    file->debut = 0;
+    file->fin = 0;
+    file->nb_valeurs = 0;
+}
+
+int file_envoyer(file_tours_t *file, joueur_t *joueur)
+{
+    if (file == NULL || joueur == NULL || file->nb_valeurs == MAX_JOUEURS)
+        return 0;
+    file->valeurs[file->fin] = joueur;
+    file->fin = (file->fin + 1) % MAX_JOUEURS;
+    file->nb_valeurs++;
+    return 1;
+}
+
+joueur_t *file_recevoir(file_tours_t *file)
+{
+    joueur_t *joueur;
+    if (file_est_vide(file))
+        return NULL;
+    joueur = file->valeurs[file->debut];
+    file->debut = (file->debut + 1) % MAX_JOUEURS;
+    file->nb_valeurs--;
+    return joueur;
+}
+
+int file_est_vide(const file_tours_t *file)
+{
+    return file == NULL || file->nb_valeurs == 0;
 }
 
 node_t *new_node(const char *mot)
@@ -353,7 +403,7 @@ int mot_formable(const char *mot, const int dispo[26])
     return i > 0;
 }
 
-int mots_formables(bintree_t arbre, const int dispo[26], liste_t *resultat)
+int mots_formables(bintree_t arbre, const int dispo[26], liste_mots_t *resultat)
 {
     int total = 0;
     int longueur;
@@ -365,7 +415,7 @@ int mots_formables(bintree_t arbre, const int dispo[26], liste_t *resultat)
 
     longueur = (int)strlen(arbre->mot);
     if (longueur >= LONGUEUR_MIN_MOT && mot_formable(arbre->mot, dispo)) {
-        if (inserer_trie(resultat, arbre->mot, longueur, 0, 0))
+        if (inserer_mot_trie(resultat, arbre->mot, longueur))
             total++;
     }
 
@@ -487,18 +537,18 @@ static void tirer_lettres(tirage_t *t, int difficulte)
 void generer_tirage(tirage_t *tirage, int difficulte, bintree_t dict)
 {
     int essais = 0;
-    liste_t solutions;
+    liste_mots_t solutions;
 
     do {
         tirer_lettres(tirage, difficulte);
         solutions = NULL;
         mots_formables(dict, tirage->dispo, &solutions);
         essais++;
-        if (taille_liste(solutions) >= MIN_SOLUTIONS) {
-            free_list(solutions);
+        if (taille_liste_mots(solutions) >= MIN_SOLUTIONS) {
+            liberer_mots(solutions);
             return;
         }
-        free_list(solutions);
+        liberer_mots(solutions);
     } while (essais < MAX_ESSAIS);
     
 }
@@ -538,13 +588,15 @@ int init_joueur(joueur_t *joueur, const char *nom)
     joueur->nb_indices = 0;
     joueur->a_termine = 0;
     joueur->trouves = NULL;
+    pile_initialiser(&joueur->historique);
     return 1;
 }
 
 void liberer_joueur(joueur_t *joueur)
 {
-    free_list(joueur->trouves);
+    liberer_mots(joueur->trouves);
     joueur->trouves = NULL;
+    pile_initialiser(&joueur->historique);
 }
 
 static void afficher_aide_commandes(void)
@@ -557,14 +609,14 @@ static void afficher_aide_commandes(void)
     printf("  -      annuler le dernier mot trouve\n");
 }
 
-static void donner_indice(joueur_t *j, liste_t solutions)
+static void donner_indice(joueur_t *j, liste_mots_t solutions)
 {
-    element_t *e;
+    mot_trouve_t *e;
     int restants = 0;
     int cible, k;
 
     for (e = solutions; e != NULL; e = e->suivant)
-        if (!rechercher_mot(j->trouves, e->texte))
+        if (!rechercher_mot(j->trouves, e->mot))
             restants++;
 
     if (restants == 0) {
@@ -575,7 +627,7 @@ static void donner_indice(joueur_t *j, liste_t solutions)
     cible = j->nb_indices % restants;
     k = 0;
     for (e = solutions; e != NULL; e = e->suivant) {
-        if (rechercher_mot(j->trouves, e->texte))
+        if (rechercher_mot(j->trouves, e->mot))
             continue;
         if (k == cible)
             break;
@@ -583,7 +635,7 @@ static void donner_indice(joueur_t *j, liste_t solutions)
     }
 
     printf("  Indice : un mot de %d lettres commence par '%c'. (-%d pts)\n",
-           (int)strlen(e->texte), e->texte[0], COUT_INDICE);
+           (int)strlen(e->mot), e->mot[0], COUT_INDICE);
 
     j->score -= COUT_INDICE;
     if (j->score < 0)
@@ -595,6 +647,7 @@ static void traiter_mot(joueur_t *j, const char *mot, const tirage_t *t, bintree
 {
     int longueur = (int)strlen(mot);
     int points;
+    mot_trouve_t *nouveau;
 
     if (longueur < LONGUEUR_MIN_MOT) {
         printf("  [X] Mot trop court (minimum %d lettres).\n", LONGUEUR_MIN_MOT);
@@ -606,8 +659,14 @@ static void traiter_mot(joueur_t *j, const char *mot, const tirage_t *t, bintree
         printf("  [X] %s n'existe pas dans le dictionnaire.\n", mot);
     } else {
         points = calculer_points(mot, t);
-        if (!ajouter_fin(&j->trouves, mot, points, 0, 0)) {
+        if (!ajouter_mot_fin(&j->trouves, mot, points, &nouveau)) {
             printf("  Erreur memoire : le mot n'a pas pu etre enregistre.\n");
+            return;
+        }
+        if (!pile_empiler(&j->historique, nouveau)) {
+            retirer_mot(&j->trouves, nouveau);
+            free(nouveau);
+            printf("  Pile d'annulation pleine : mot non enregistre.\n");
             return;
         }
         j->score += points;
@@ -618,7 +677,7 @@ static void traiter_mot(joueur_t *j, const char *mot, const tirage_t *t, bintree
     }
 }
 
-static void tour_joueur(joueur_t *j, const tirage_t *t, bintree_t dict, liste_t solutions)
+static void tour_joueur(joueur_t *j, const tirage_t *t, bintree_t dict, liste_mots_t solutions)
 {
     char saisie[64];
 
@@ -645,13 +704,16 @@ static void tour_joueur(joueur_t *j, const tirage_t *t, bintree_t dict, liste_t 
             continue;
         }
         if (saisie[0] == '-') {
-            element_t *dernier = retirer_dernier(&j->trouves);
+            mot_trouve_t *dernier = pile_depiler(&j->historique);
             if (dernier == NULL) {
                 printf("  Aucun mot a annuler.\n");
             } else {
-                j->score -= dernier->score;
-                free(dernier);
-                printf("  Dernier mot annule. Score actuel : %d points.\n", j->score);
+                dernier = retirer_mot(&j->trouves, dernier);
+                if (dernier != NULL) {
+                    j->score -= dernier->points;
+                    free(dernier);
+                    printf("  Dernier mot annule. Score actuel : %d points.\n", j->score);
+                }
             }
             continue;
         }
@@ -676,10 +738,10 @@ static int trouve_par_un_joueur(const joueur_t joueurs[], int nb_joueurs, const 
 }
 
 static void afficher_recapitulatif(const joueur_t joueurs[], int nb_joueurs,
-                                   const tirage_t *t, liste_t solutions)
+                                   const tirage_t *t, liste_mots_t solutions)
 {
     int i, manques = 0, affiches = 0;
-    element_t *e;
+    mot_trouve_t *e;
 
     printf("\n=========================================================\n");
     printf("                    FIN DE LA MANCHE\n");
@@ -689,7 +751,7 @@ static void afficher_recapitulatif(const joueur_t joueurs[], int nb_joueurs,
     for (i = 0; i < nb_joueurs; i++) {
         printf("\n--- %s : %d points | %d mot(s) | %d indice(s) ---\n",
                joueurs[i].nom, joueurs[i].score,
-               taille_liste(joueurs[i].trouves), joueurs[i].nb_indices);
+               taille_liste_mots(joueurs[i].trouves), joueurs[i].nb_indices);
         afficher_mots_trouves(joueurs[i].trouves);
     }
 
@@ -707,19 +769,19 @@ static void afficher_recapitulatif(const joueur_t joueurs[], int nb_joueurs,
 
     
     for (e = solutions; e != NULL; e = e->suivant)
-        if (!trouve_par_un_joueur(joueurs, nb_joueurs, e->texte))
+        if (!trouve_par_un_joueur(joueurs, nb_joueurs, e->mot))
             manques++;
 
-    printf("\n--- SOLVEUR : %d mot(s) possible(s) au total ---\n", taille_liste(solutions));
+    printf("\n--- SOLVEUR : %d mot(s) possible(s) au total ---\n", taille_liste_mots(solutions));
     if (manques == 0) {
         printf("Aucun mot manque : vous avez tout trouve, bravo !\n");
     } else {
         printf("Meilleurs mots manques (%d au total) :\n", manques);
         for (e = solutions; e != NULL && affiches < NB_MOTS_MANQUES; e = e->suivant) {
-            if (trouve_par_un_joueur(joueurs, nb_joueurs, e->texte))
+            if (trouve_par_un_joueur(joueurs, nb_joueurs, e->mot))
                 continue;
-            printf("  - %-10s (%d lettres, %d pts)\n", e->texte, e->score,
-                   calculer_points(e->texte, t));
+            printf("  - %-10s (%d lettres, %d pts)\n", e->mot, e->points,
+                   calculer_points(e->mot, t));
             affiches++;
         }
     }
@@ -729,11 +791,21 @@ static void afficher_recapitulatif(const joueur_t joueurs[], int nb_joueurs,
 void jouer_partie(bintree_t dict, int difficulte, int nb_joueurs, joueur_t joueurs[])
 {
     tirage_t tirage;
-    liste_t solutions = NULL;
-    int actifs = nb_joueurs, i = 0;
+    liste_mots_t solutions = NULL;
+    file_tours_t tours;
+    joueur_t *courant;
+    int i;
 
     generer_tirage(&tirage, difficulte, dict);
     mots_formables(dict, tirage.dispo, &solutions);
+    file_initialiser(&tours);
+    for (i = 0; i < nb_joueurs; i++)
+        if (!joueurs[i].a_termine && !file_envoyer(&tours, &joueurs[i])) {
+            printf("Erreur : impossible d'initialiser la file des tours.\n");
+            liberer_mots(solutions);
+            return;
+        }
+
     printf("\n=========================================================\n");
     printf("  MANCHE %s - %d lettres - %s\n", nom_difficulte(difficulte),
            tirage.nb, nb_joueurs == 2 ? "mode DUEL" : "mode SOLO");
@@ -741,19 +813,20 @@ void jouer_partie(bintree_t dict, int difficulte, int nb_joueurs, joueur_t joueu
     afficher_tirage(&tirage);
     afficher_aide_commandes();
 
-    while (actifs > 0) {
-        joueur_t *courant = &joueurs[i];
-        if (!courant->a_termine) {
-            if (nb_joueurs > 1)
-                printf("\n>>> Au tour de %s <<<\n", courant->nom);
-            tour_joueur(courant, &tirage, dict, solutions);
-            if (courant->a_termine)
-                actifs--;
+    while (!file_est_vide(&tours)) {
+        courant = file_recevoir(&tours);
+        if (courant == NULL)
+            break;
+        if (nb_joueurs > 1)
+            printf("\n>>> Au tour de %s <<<\n", courant->nom);
+        tour_joueur(courant, &tirage, dict, solutions);
+        if (!courant->a_termine && !file_envoyer(&tours, courant)) {
+            printf("Erreur : joueur non replace dans la file des tours.\n");
+            courant->a_termine = 1;
         }
-        i = (i + 1) % nb_joueurs;
     }
     afficher_recapitulatif(joueurs, nb_joueurs, &tirage, solutions);
-    free_list(solutions);
+    liberer_mots(solutions);
 }
 
 int charger_dictionnaire(const char *chemin, bintree_t *dict)
@@ -814,19 +887,77 @@ int ajouter_mot_fichier(const char *chemin, const char *mot)
     return ok;
 }
 
-liste_t charger_scores(const char *chemin)
+score_t *creer_score(const char *nom, int score, int difficulte, int nb_mots)
+{
+    score_t *nouveau = (score_t *)malloc(sizeof(score_t));
+    if (nouveau == NULL)
+        return NULL;
+    strcpy(nouveau->nom, nom);
+    nouveau->score = score;
+    nouveau->difficulte = difficulte;
+    nouveau->nb_mots = nb_mots;
+    nouveau->suivant = NULL;
+    return nouveau;
+}
+
+int inserer_score_trie(liste_scores_t *scores, const char *nom, int score,
+                       int difficulte, int nb_mots)
+{
+    score_t *nouveau = creer_score(nom, score, difficulte, nb_mots);
+    score_t **position = scores;
+
+    if (nouveau == NULL)
+        return 0;
+    while (*position != NULL && (*position)->score >= score)
+        position = &(*position)->suivant;
+    nouveau->suivant = *position;
+    *position = nouveau;
+    return 1;
+}
+
+liste_scores_t tronquer_scores(liste_scores_t scores, int n)
+{
+    score_t *courant = scores;
+    int i;
+    if (n <= 0) {
+        liberer_scores(scores);
+        return NULL;
+    }
+    for (i = 1; i < n && courant != NULL; i++)
+        courant = courant->suivant;
+    if (courant != NULL) {
+        liberer_scores(courant->suivant);
+        courant->suivant = NULL;
+    }
+    return scores;
+}
+
+void liberer_scores(liste_scores_t scores)
+{
+    score_t *suivant;
+    while (scores != NULL) {
+        suivant = scores->suivant;
+        free(scores);
+        scores = suivant;
+    }
+}
+
+liste_scores_t charger_scores(const char *chemin)
 {
     FILE *f = fopen(chemin, "r");
-    liste_t scores = NULL;
+    liste_scores_t scores = NULL;
     char nom[TAILLE_TEXTE];
     int score, difficulte, nb_mots;
 
     if (f == NULL)
         return NULL;
     while (fscanf(f, " %49[^;];%d;%d;%d", nom, &score, &difficulte, &nb_mots) == 4) {
-        if (!inserer_trie(&scores, nom, score, difficulte, nb_mots))
-            break;
-        tronquer(&scores, MAX_SCORES);
+        if (!inserer_score_trie(&scores, nom, score, difficulte, nb_mots)) {
+            fclose(f);
+            liberer_scores(scores);
+            return NULL;
+        }
+        scores = tronquer_scores(scores, MAX_SCORES);
     }
     fclose(f);
     return scores;
@@ -920,8 +1051,8 @@ static void afficher_regles(void)
 
 static void afficher_hall_of_fame(void)
 {
-    liste_t scores = charger_scores(FICHIER_SCORES);
-    element_t *e;
+    liste_scores_t scores = charger_scores(FICHIER_SCORES);
+    score_t *e;
     int rang = 1;
 
     printf("\n================== HALL OF FAME (TOP 10) ==================\n");
@@ -929,15 +1060,13 @@ static void afficher_hall_of_fame(void)
         printf("Aucun score enregistre pour le moment.\n");
         return;
     }
-
     printf("%-5s %-20s %-8s %-10s %s\n", "Rang", "Joueur", "Score", "Niveau", "Mots");
     printf("-----------------------------------------------------------\n");
     for (e = scores; e != NULL && rang <= 10; e = e->suivant, rang++)
-        printf("%-5d %-20s %-8d %-10s %d\n", rang, e->texte, e->score,
+        printf("%-5d %-20s %-8d %-10s %d\n", rang, e->nom, e->score,
                nom_difficulte(e->difficulte), e->nb_mots);
     printf("===========================================================\n");
-
-    free_list(scores);
+    liberer_scores(scores);
 }
 
 static void menu_dictionnaire(bintree_t *dict)
@@ -1065,7 +1194,7 @@ static void lancer_partie(bintree_t dict, int nb_joueurs)
 
     
     for (i = 0; i < nb_joueurs; i++) {
-        int nb_mots = taille_liste(joueurs[i].trouves);
+        int nb_mots = taille_liste_mots(joueurs[i].trouves);
         if (nb_mots > 0) {
             if (!enregistrer_score(FICHIER_SCORES, joueurs[i].nom, joueurs[i].score,
                                    difficulte, nb_mots))
