@@ -511,7 +511,6 @@ static int nb_voyelles_difficulte(int difficulte)
 
 static void tirer_lettres(tirage_t *t, int difficulte)
 {
-    /* Tirage cyclique, sans fonction aleatoire hors du cours. */
     static int numero = 0;
     int nb = nb_lettres_difficulte(difficulte);
     int nv = nb_voyelles_difficulte(difficulte);

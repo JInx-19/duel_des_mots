@@ -306,8 +306,6 @@ est suffisamment équilibré.
 Le parcours infixe permet également d'obtenir directement les mots dans
 l'ordre alphabétique.
 
-**Remarque :** l'ABR utilisé dans ce projet n'est pas auto-équilibré.
-Ses performances dépendent donc de la forme de l'arbre.
 
 ## 6. Persistance des données
 
