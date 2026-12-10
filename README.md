@@ -1,264 +1,440 @@
-# 05 | Duel des mots
+# 05 \| Duel des mots
 
-## 1. Présentation
+## 1. Présentation du projet
 
-**Duel des mots** est un jeu en langage C dans lequel un joueur, ou deux joueurs en duel, doivent former des mots à partir d'un tirage de lettres proposé par l'application. Chaque proposition est contrôlée à l'aide d'un dictionnaire. Les mots valides rapportent des points selon leur longueur et, éventuellement, un bonus lorsque toutes les lettres du tirage sont utilisées.
+**Duel des mots** est une application développée en langage C dans
+laquelle un ou deux joueurs doivent former le plus grand nombre possible
+de mots à partir d'un ensemble de lettres généré aléatoirement.
 
-Le projet correspond au sujet **05 – Duel des mots** du document *Sujets de mini-projets en langage C 2026-2027*. Il met en œuvre deux structures de données avancées ayant chacune un rôle concret :
+Chaque mot proposé est vérifié à l'aide d'un dictionnaire. Le joueur
+gagne des points en fonction de la longueur des mots trouvés et peut
+obtenir un bonus lorsqu'il utilise toutes les lettres du tirage.
 
-- une **liste chaînée**, pour les mots trouvés et les résultats ;
-- un **arbre binaire de recherche (ABR)**, pour organiser et consulter le dictionnaire.
+L'application propose plusieurs fonctionnalités complémentaires,
+notamment un système d'indices, un solveur automatique, la gestion du
+dictionnaire et un classement des meilleurs scores.
 
-Le programme propose également plusieurs fonctions complémentaires : indices, solveur de fin de manche, Hall of Fame et administration du dictionnaire.
+Ce projet a pour objectif de mettre en pratique les structures de
+données, les algorithmes de recherche, la gestion dynamique de la
+mémoire et la sauvegarde persistante des informations.
 
-## 2. Fonctionnalités
+## 2. Fonctionnalités principales
 
-### 2.1. Modes de jeu
+### 2.1. Gestion des parties
 
-- **Solo :** un joueur joue une manche et essaie de trouver des mots.
-- **Duel :** deux joueurs jouent à tour de rôle avec le même tirage. Chacun possède son propre score et sa propre liste de mots trouvés. Le meilleur score remporte le duel ; une égalité est également possible.
+Le programme propose deux modes de jeu :
+
+-   **Mode Solo :** un joueur tente de trouver le maximum de mots
+    possibles.
+-   **Mode Duel :** deux joueurs jouent à tour de rôle avec le même
+    tirage de lettres. Chaque joueur possède son propre score et sa
+    propre liste de mots trouvés.
 
 Trois niveaux de difficulté sont disponibles :
 
-| Niveau | Nombre de lettres | Voyelles |
-|---|---:|---:|
-| Facile | 9 | 4 |
-| Moyen | 7 | 3 |
-| Difficile | 6 | 2 |
+  Niveau        Nombre de lettres   Voyelles
+  ----------- ------------------- ----------
+  Facile                        9          4
+  Moyen                         7          3
+  Difficile                     6          2
 
-**À propos du tirage :** le code actuel utilise des réservoirs prédéfinis de voyelles et de consonnes et un compteur statique pour produire des tirages cycliques. Il ne fait pas appel à un générateur aléatoire. Pour chaque manche, le programme essaie au maximum 500 tirages afin d'en trouver un permettant de former au moins trois mots du dictionnaire. Si ce seuil n'est pas atteint après ces essais, le dernier tirage généré est conservé.
+Le tirage est généré aléatoirement et mélangé avant d'être présenté aux
+joueurs.
 
-### 2.2. Validation des mots
+### 2.2. Vérification des mots
 
-Un mot proposé est accepté uniquement si :
+Chaque proposition est soumise à plusieurs contrôles :
 
-1. il contient au moins deux lettres ;
-2. la saisie contient uniquement des lettres et est normalisée en majuscules ;
-3. chaque lettre est disponible dans le tirage en quantité suffisante ;
-4. le mot existe dans le dictionnaire ;
-5. le même joueur ne l'a pas déjà trouvé pendant cette manche.
+-   Le mot doit contenir au moins deux lettres.
+-   Il doit être composé uniquement de lettres.
+-   Il doit pouvoir être formé avec les lettres disponibles dans le
+    tirage.
+-   Il doit exister dans le dictionnaire.
+-   Il ne doit pas avoir déjà été trouvé par le même joueur pendant la
+    manche.
 
-Les mots trouvés par un joueur ne sont pas partagés avec l'autre joueur : chacun gère sa propre liste.
+### 2.3. Calcul des points
 
-### 2.3. Barème
+Le système de score repose sur les règles suivantes :
 
-- **10 points par lettre** du mot ;
-- **bonus de 50 points** si le mot utilise toutes les lettres du tirage ;
-- **pénalité de 10 points** lorsqu'un indice est demandé. Le score ne descend pas en dessous de zéro à la suite de cette pénalité.
+-   Chaque lettre rapporte 10 points.
+-   Un bonus de 50 points est accordé lorsqu'un mot utilise toutes les
+    lettres du tirage.
+-   L'utilisation d'un indice entraîne une pénalité de 10 points.
 
-### 2.4. Commandes pendant une manche
+### 2.4. Commandes disponibles pendant une partie
 
-| Saisie | Action |
-|---|---|
-| Un mot | Proposer un mot |
-| `?` | Demander un indice : longueur et première lettre d'un mot encore non trouvé |
-| `!` | Réafficher le tirage |
-| `-` | Annuler le dernier mot trouvé et retirer ses points |
-| `*` | Terminer sa manche |
+  Commande   Fonction
+  ---------- ------------------------------------
+  Un mot     Proposer un mot
+  `?`        Obtenir un indice
+  `!`        Réafficher les lettres disponibles
+  `-`        Annuler le dernier mot trouvé
+  `*`        Terminer sa manche
 
-En mode Duel, lorsqu'un joueur termine, l'autre continue jusqu'à ce qu'il termine également.
+## 3. Modules obligatoires du projet
 
-## 3. Correspondance avec les modules obligatoires du sujet
+Conformément au sujet **05 -- Duel des mots**, les modules obligatoires
+sont les suivants.
 
-Le sujet 05 demande cinq modules obligatoires. Voici leur correspondance avec les fonctions présentes dans le code.
+### 3.1. Gestion des lettres proposées
 
-| Module demandé | Réalisation dans le programme |
-|---|---|
-| Gestion des lettres proposées | `tirage_t`, `tirer_lettres`, `generer_tirage` et `afficher_tirage` gèrent les lettres, leur nombre et les occurrences de chaque lettre. |
-| Gestion et consultation du dictionnaire | Chargement dans l'ABR avec `charger_dictionnaire`, recherche avec `existe_elt`, affichage alphabétique avec `parcours_infixe` et ajout depuis le menu du dictionnaire. |
-| Vérification des mots et de leur composition | `normaliser_mot`, `mot_formable` et `traiter_mot` contrôlent la saisie, les lettres disponibles, l'existence dans le dictionnaire et les doublons pour un joueur. |
-| Gestion des mots trouvés et du score | Chaque `joueur_t` possède une liste `trouves` et un score. `calculer_points`, `ajouter_fin` et `retirer_dernier` assurent le calcul, l'enregistrement et l'annulation. |
-| Déroulement et fin d'une partie | `jouer_partie`, `tour_joueur` et `afficher_recapitulatif` organisent les tours, l'arrêt des joueurs et le bilan final. |
+Le programme génère un tirage aléatoire en fonction du niveau de
+difficulté sélectionné.
 
-Les cinq modules obligatoires du sujet sont ainsi représentés dans le code.
+Les lettres sont stockées dans une structure contenant : - Le tableau
+des lettres proposées. - Le nombre total de lettres. - Un tableau de
+comptage permettant de connaître le nombre d'occurrences de chaque
+lettre.
+
+### 3.2. Gestion et consultation du dictionnaire
+
+Le dictionnaire est chargé depuis le fichier `dictionnaire.txt` au
+démarrage du programme.
+
+Les mots sont stockés dans un arbre binaire de recherche afin de
+faciliter les recherches et d'éviter les doublons.
+
+Le programme permet également de consulter, rechercher et ajouter des
+mots au dictionnaire.
+
+### 3.3. Vérification des mots soumis
+
+Lorsqu'un joueur propose un mot, le programme vérifie sa validité et
+contrôle que chaque lettre utilisée est disponible en quantité
+suffisante dans le tirage.
+
+La recherche dans le dictionnaire permet ensuite de confirmer que le mot
+proposé existe.
+
+### 3.4. Gestion des mots trouvés et du score
+
+Chaque joueur possède une liste chaînée de mots trouvés. Les mots sont
+représentés par `mot_trouve_t`, tandis que les résultats du classement
+sont représentés séparément par `score_t`.
+
+Le score courant est conservé dans `joueur_t`. Chaque nœud
+`mot_trouve_t` conserve le mot et les points qu'il a rapportés.
+
+Le programme empêche un joueur de proposer plusieurs fois le même mot
+pendant une manche.
+
+### 3.5. Gestion du déroulement et de la fin d'une partie
+
+Le programme organise les tours des joueurs, permet de terminer une
+manche et affiche un récapitulatif final.
+
+En mode Duel, le résultat indique le vainqueur ou une égalité.
 
 ## 4. Modules complémentaires
 
-Le sujet demande au moins deux modules complémentaires pertinents, distincts des modules obligatoires. Le programme en propose plusieurs.
+En plus des modules obligatoires, le projet intègre plusieurs
+fonctionnalités complémentaires qui enrichissent l'expérience de jeu.
 
-### 4.1. Système d'indices
+### 4.1. Système d'indices intelligents
 
-La commande `?` permet d'obtenir la longueur et la première lettre d'un mot formable qui n'a pas encore été trouvé par le joueur. Les indices parcourent les solutions possibles et sélectionnent une solution encore disponible. Chaque indice coûte 10 points, sans faire passer le score sous zéro.
+Ce module permet au joueur de demander de l'aide lorsqu'il rencontre des
+difficultés pour trouver de nouveaux mots.
 
-**Intérêt :** le joueur reçoit une aide sans que le mot complet lui soit révélé ; la pénalité conserve un enjeu stratégique.
+Le programme sélectionne un mot encore non découvert parmi les solutions
+possibles et affiche deux informations : - La longueur du mot. - Sa
+première lettre.
 
-### 4.2. Solveur automatique en fin de manche
+L'utilisation d'un indice entraîne une pénalité de 10 points.
 
-À la fin de la manche, le programme parcourt le dictionnaire et identifie les mots pouvant être formés avec le tirage. Il affiche le nombre total de solutions, le nombre de mots manqués par les joueurs et jusqu'à huit mots manqués, avec leur longueur et les points correspondants.
+**Valeur ajoutée :** cette fonctionnalité apporte une aide progressive
+au joueur tout en conservant un aspect stratégique, puisque demander un
+indice réduit son score.
 
-En mode Duel, un mot est considéré comme trouvé s'il figure dans la liste de l'un ou l'autre joueur.
+### 4.2. Solveur automatique de mots
 
-**Intérêt :** le solveur permet de comparer les propositions des joueurs avec les solutions possibles et donne un bilan pédagogique de la manche.
+À la fin de chaque manche, le programme analyse le dictionnaire afin de
+déterminer tous les mots pouvant être formés avec les lettres du tirage.
 
-### 4.3. Hall of Fame – Top 10
+Il affiche : - Le nombre total de mots possibles. - Le nombre de mots
+qui n'ont pas été trouvés par les joueurs. - Jusqu'à huit mots
+manquants, avec leur longueur et les points qu'ils auraient rapportés.
 
-Les résultats sont enregistrés dans `scores.txt`. Le menu Hall of Fame charge les résultats, les trie par score décroissant dans une liste chaînée et affiche les dix meilleurs résultats : rang, joueur, score, difficulté et nombre de mots trouvés.
+**Valeur ajoutée :** le solveur permet aux joueurs de découvrir les
+possibilités qu'ils ont manquées et de comparer leurs résultats avec les
+solutions disponibles. Il apporte également une dimension pédagogique au
+jeu.
 
-**Intérêt :** le classement conserve les performances d'une exécution à l'autre et donne un objectif de progression.
+### 4.3. Classement des meilleurs scores
 
-### 4.4. Administration et statistiques du dictionnaire
+Le programme conserve les résultats des parties dans le fichier
+`scores.txt`.
 
-Le menu Dictionnaire permet de :
+Le classement affiche les dix meilleurs résultats, avec le nom du
+joueur, son score, le niveau de difficulté et le nombre de mots trouvés.
 
-- rechercher un mot ;
-- afficher tous les mots par ordre alphabétique ;
-- consulter le nombre de mots, la hauteur de l'ABR et une hauteur minimale théorique ;
-- ajouter un mot au dictionnaire.
+**Valeur ajoutée :** cette fonctionnalité permet de conserver une trace
+des performances et encourage les joueurs à améliorer leurs résultats.
 
-Un mot ajouté est inséré dans l'ABR et ajouté au fichier `dictionnaire.txt`.
+### 4.4. Gestion et statistiques du dictionnaire
 
-**Intérêt :** le dictionnaire peut être consulté et enrichi depuis l'application, sans modification manuelle obligatoire du fichier.
+Le programme propose un menu permettant de : - Rechercher un mot. -
+Afficher les mots dans l'ordre alphabétique. - Ajouter un nouveau mot. -
+Consulter le nombre total de mots. - Consulter la hauteur de l'arbre
+binaire.
 
-## 5. Structures de données et justification
+**Valeur ajoutée :** cette fonctionnalité permet de gérer et d'examiner
+le dictionnaire sans modifier directement le fichier.
 
-Le code utilise **deux** structures de données avancées parmi celles proposées dans les consignes générales : une liste chaînée et un arbre binaire de recherche. Elles sont toutes les deux utilisées directement dans le fonctionnement du programme.
+## 5. Structures de données utilisées et justification des choix
 
-### 5.1. Liste chaînée simplement chaînée
+Le projet utilise deux types de listes chaînées, une pile, une file et
+un arbre binaire de recherche (ABR). Les types distincts rendent
+explicite le rôle de chaque donnée : `mot_trouve_t` pour un mot trouvé,
+`score_t` pour une entrée du classement, et `node_t` pour un mot du
+dictionnaire.
 
-La structure `element_t` contient :
+Chaque structure répond à un besoin précis du fonctionnement de
+l'application.
 
-- `texte` : le mot trouvé ou le nom du joueur dans un résultat ;
-- `score` : les points associés ;
-- `difficulte` : le niveau enregistré pour un résultat ;
-- `nb_mots` : le nombre de mots trouvés pour un résultat ;
-- `suivant` : l'adresse de l'élément suivant.
+### 5.1. Listes chaînées
 
-Le type `liste_t` représente la tête de la liste.
+Le programme utilise deux listes chaînées avec des nœuds différents.
 
-La liste est utilisée pour :
+#### Mots trouvés : `mot_trouve_t`
 
-- mémoriser les mots trouvés par chaque joueur ;
-- rechercher si un mot a déjà été trouvé ;
-- retirer le dernier mot trouvé avec `retirer_dernier` ;
-- stocker les scores et les maintenir dans l'ordre décroissant avec `inserer_trie` ;
-- limiter la liste des scores chargés aux 100 premiers éléments avec `tronquer`.
+Le champ `joueur_t.trouves` pointe vers le premier nœud de la liste
+propre à ce joueur. Chaque nœud contient le mot (`mot`), les points
+obtenus (`points`) et un pointeur `suivant` vers le nœud suivant.
 
-**Pourquoi une liste chaînée ?**
+Quand un mot valide est accepté, `ajouter_mot_fin` crée un nœud et
+l'ajoute à la fin de la liste. `rechercher_mot` vérifie si le joueur l'a
+déjà trouvé, `retirer_mot` enlève un nœud lors d'une annulation, et
+`liberer_mots` libère la liste à la fin.
 
-Le nombre de mots trouvés au cours d'une manche n'est pas connu à l'avance. Une liste chaînée permet d'ajouter dynamiquement des éléments sans fixer à l'avance une capacité maximale. Elle permet aussi de parcourir les mots, de rechercher un élément et de retirer le dernier élément ajouté.
+#### Classement : `score_t`
 
-Dans le classement, l'insertion triée permet de conserver les résultats par ordre décroissant de score.
+La liste `liste_scores_t` conserve les entrées lues depuis `scores.txt`.
+Chaque nœud contient le nom du joueur, le score, la difficulté, le
+nombre de mots et le pointeur `suivant`. `inserer_score_trie` insère les
+entrées dans l'ordre décroissant des scores, et `tronquer_scores` garde
+au maximum les 100 premières.
 
-### 5.2. Arbre binaire de recherche (ABR)
+**Pourquoi ce choix ?**
 
-La structure `node_t` contient un mot (`mot`), un lien vers le fils gauche et un lien vers le fils droit.
+Le nombre de mots qu'un joueur va trouver n'est pas connu à l'avance.
+La liste chaînée permet de créer un nœud pour chaque nouveau mot sans
+réserver à l'avance un tableau de taille fixe. Elle permet aussi de
+rechercher et de supprimer précisément un mot.
 
-L'ABR est utilisé pour stocker les mots du dictionnaire. La fonction `insert` place chaque mot selon l'ordre lexicographique ; `existe_elt` recherche un mot ; `parcours_infixe` affiche les mots dans l'ordre alphabétique. Les fonctions `nb_noeuds` et `hauteur` calculent les statistiques de l'arbre.
+La liste de scores est elle aussi insérée dans l'ordre décroissant, afin
+que le Hall of Fame puisse afficher les meilleurs résultats en premier.
 
-**Pourquoi un ABR ?**
+### 5.2. Pile
 
-Le dictionnaire peut contenir beaucoup de mots. L'ABR organise les mots selon leur ordre alphabétique et fournit une structure adaptée aux recherches, aux insertions et à l'affichage trié. Il évite également l'insertion d'un mot déjà présent.
+La pile `pile_mots_t` est incluse dans chaque `joueur_t`, dans le champ
+`historique`. Elle contient des pointeurs vers les mêmes nœuds
+`mot_trouve_t` que la liste des mots trouvés.
 
-**Limite de l'implémentation :** cet ABR n'est pas auto-équilibré. Sa hauteur et les performances des recherches dépendent donc de l'ordre dans lequel les mots sont insérés.
+Lorsqu'un mot est accepté, `pile_empiler` place son nœud au sommet de la
+pile. Lorsqu'il utilise la commande `-`, `pile_depiler` récupère ce
+dernier nœud; le programme le retire ensuite de la liste du joueur et
+soustrait ses points.
 
-### 5.3. Structures non utilisées
+La pile est implémentée avec un tableau de `MAX_STACK_SIZE` pointeurs et
+un compteur `nb_valeurs` qui indique le sommet. Elle ne contient pas une
+seconde copie des mots : elle référence les nœuds de la liste.
 
-Le code actuel ne définit pas de structure de pile ni de file. La commande `-` retire le dernier élément de la liste chaînée à l'aide de `retirer_dernier` ; elle ne met pas en œuvre une pile distincte. De même, l'alternance des joueurs est gérée par un tableau `joueurs` et un indice `i`, et non par une file.
+**Pourquoi ce choix ?**
 
-Cette distinction est importante pour présenter fidèlement les structures réellement implémentées.
+La pile fonctionne selon le principe LIFO (*Last In, First Out*),
+c'est-à-dire que le dernier élément ajouté est le premier à être retiré.
 
-## 6. Organisation du code
+Ce fonctionnement correspond exactement à l'opération d'annulation du
+dernier mot trouvé.
 
-Le projet est actuellement regroupé dans le fichier source `duel_des_mots.c`. Le code est organisé en groupes de fonctions :
+Il permet donc d'implémenter simplement une fonctionnalité d'annulation
+sans parcourir tout l'historique.
 
-| Groupe | Fonctions / éléments | Rôle |
-|---|---|---|
-| Liste chaînée | `creer_element`, `ajouter_fin`, `inserer_trie`, `rechercher_mot`, `retirer_dernier`, `free_list` | Création, parcours, insertion, recherche, retrait et libération des listes |
-| ABR | `new_node`, `insert`, `existe_elt`, `parcours_infixe`, `nb_noeuds`, `hauteur`, `free_tree` | Stockage et consultation du dictionnaire |
-| Tirage et validation | `tirer_lettres`, `generer_tirage`, `mot_formable`, `normaliser_mot` | Création du tirage et contrôle des mots |
-| Joueurs et partie | `init_joueur`, `tour_joueur`, `jouer_partie`, `afficher_recapitulatif` | Gestion des joueurs, des tours et du résultat |
-| Fichiers | `charger_dictionnaire`, `ajouter_mot_fichier`, `charger_scores`, `enregistrer_score` | Chargement et sauvegarde des données |
-| Menus | `menu_dictionnaire`, `afficher_hall_of_fame`, `afficher_regles`, `main` | Navigation et interaction en console |
+### 5.3. File
 
-## 7. Fichiers et persistance
+La file `file_tours_t` est utilisée par `jouer_partie` pour organiser
+les tours en mode Duel. Elle contient des pointeurs vers les structures
+`joueur_t`.
 
-Le programme utilise deux fichiers texte, définis par les constantes `FICHIER_DICTIONNAIRE` et `FICHIER_SCORES`.
+Les joueurs encore actifs sont ajoutés au début de la partie. Après
+avoir joué, un joueur qui n'a pas terminé sa manche est replacé à la fin
+de la file.
 
-### 7.1. `dictionnaire.txt`
+Le joueur situé en tête de la file est toujours celui qui doit jouer.
 
-- Contient un mot par ligne.
-- Est chargé au démarrage dans l'ABR.
-- Les mots sont normalisés en majuscules ; les entrées invalides et les doublons ne sont pas ajoutés à l'arbre.
-- Les mots ajoutés depuis le menu sont également écrits dans le fichier.
+La file est implémentée comme un tableau circulaire de
+`MAX_JOUEURS` pointeurs. Les indices `debut` et `fin`, ainsi que
+`nb_valeurs`, permettent de retirer le prochain joueur puis d'ajouter le
+joueur actif à la fin.
 
-Le dictionnaire doit exister et contenir au moins un mot valide pour que le programme démarre.
+**Pourquoi ce choix ?**
 
-### 7.2. `scores.txt`
+La file fonctionne selon le principe FIFO (*First In, First Out*),
+c'est-à-dire que le premier élément ajouté est le premier à être retiré.
 
-Chaque résultat est ajouté sur une ligne au format :
+Ce principe permet de respecter naturellement l'ordre de passage des
+joueurs et d'assurer une alternance équitable des tours.
 
-```text
-nom_joueur;score;difficulte;nombre_de_mots
-```
+Il évite également de gérer manuellement l'ordre des joueurs à chaque
+tour.
 
-Exemple de format :
+### 5.4. Arbre binaire de recherche (ABR)
 
-```text
-Joueur;120;1;8
-```
+L'arbre binaire de recherche est utilisé pour stocker les mots du
+dictionnaire.
 
-La difficulté est enregistrée sous forme numérique : `1` pour Facile, `2` pour Moyen et `3` pour Difficile.
+Chaque nœud contient un mot et deux liens : - Un lien vers le sous-arbre
+gauche, contenant des mots alphabétiquement inférieurs. - Un lien vers
+le sous-arbre droit, contenant des mots alphabétiquement supérieurs.
 
-Les résultats sont chargés dans une liste triée par score décroissant. Le programme conserve au maximum 100 résultats dans la liste chargée et affiche les dix premiers dans le Hall of Fame. L'enregistrement est effectué en mode ajout afin de conserver les résultats précédents. Un score est sauvegardé pour un joueur uniquement s'il a trouvé au moins un mot.
+L'ABR permet de : - Rechercher rapidement un mot. - Vérifier l'existence
+d'un mot avant son utilisation. - Éviter l'insertion de doublons. -
+Afficher les mots dans l'ordre alphabétique grâce au parcours infixe. -
+Calculer le nombre de nœuds et la hauteur de l'arbre.
 
-**Emplacement des fichiers :** les chemins sont relatifs au répertoire de travail courant. Il faut donc lancer le programme depuis le dossier qui contient `dictionnaire.txt` et, s'il existe déjà, `scores.txt`. Le fichier `scores.txt` peut être créé lors du premier enregistrement.
+**Pourquoi ce choix ?**
+
+Le dictionnaire peut contenir un grand nombre de mots. Une recherche
+séquentielle dans un tableau ou une liste nécessiterait potentiellement
+de parcourir de nombreux éléments.
+
+L'ABR permet d'organiser les mots selon leur ordre alphabétique et de
+réduire le nombre de comparaisons lors des recherches lorsque l'arbre
+est suffisamment équilibré.
+
+Le parcours infixe permet également d'obtenir directement les mots dans
+l'ordre alphabétique.
+
+**Remarque :** l'ABR utilisé dans ce projet n'est pas auto-équilibré.
+Ses performances dépendent donc de la forme de l'arbre.
+
+## 6. Persistance des données
+
+L'application utilise deux fichiers texte pour conserver les
+informations entre les exécutions.
+
+### 6.1. `dictionnaire.txt`
+
+Ce fichier contient les mots du dictionnaire, avec un mot par ligne.
+
+Au démarrage, le programme lit le fichier et insère les mots valides
+dans l'ABR.
+
+Lorsqu'un nouveau mot est ajouté depuis le menu du dictionnaire, il est
+également enregistré dans ce fichier afin de rester disponible lors des
+prochaines exécutions.
+
+### 6.2. `scores.txt`
+
+Ce fichier conserve les résultats des parties.
+
+Chaque ligne contient les informations suivantes, séparées par des
+points-virgules :
+
+`nom_joueur;score;difficulte;nombre_de_mots`
+
+Au lancement du Hall of Fame, les résultats sont chargés et organisés
+par ordre décroissant des scores.
+
+Le programme conserve au maximum les 100 meilleurs résultats
+enregistrés.
+
+## 7. Organisation du programme
+
+Le projet est développé dans un seul fichier source :
+
+`duel_des_mots.c`
+
+Le code est organisé en plusieurs ensembles de fonctions :
+
+  -----------------------------------------------------------------------
+  Ensemble                            Responsabilité
+  ----------------------------------- -----------------------------------
+  Gestion des listes chaînées         Création, insertion, recherche,
+                                      suppression et libération
+
+  Gestion de l'ABR                    Insertion, recherche, parcours et
+                                      statistiques
+
+  Gestion de la pile                  Empilement, dépilement et
+                                      historique
+
+  Gestion de la file                  Ajout et retrait des joueurs
+
+  Gestion du jeu                      Tirage, score, indices et
+                                      déroulement des manches
+
+  Gestion des fichiers                Chargement du dictionnaire et
+                                      sauvegarde des scores
+
+  Gestion des menus                   Navigation et interactions avec
+                                      l'utilisateur
+  -----------------------------------------------------------------------
+
+Cette organisation permet de distinguer les différentes responsabilités
+du programme et de faciliter sa maintenance.
 
 ## 8. Compilation et exécution
 
 ### Prérequis
 
-- Un compilateur C, par exemple GCC ;
-- les fichiers `duel_des_mots.c` et `dictionnaire.txt` ;
-- un terminal.
+-   Un système disposant d'un compilateur C.
+-   GCC.
+-   Les fichiers `dictionnaire.txt` et `scores.txt`.
 
-### Compilation
+### Compilation sous Linux
 
-Depuis le dossier du projet :
+Depuis le répertoire du projet, exécuter :
 
-```bash
+``` bash
 gcc -Wall -Wextra -std=c99 duel_des_mots.c -o duel
 ```
 
 ### Exécution
 
-```bash
+``` bash
 ./duel
 ```
 
-Le programme charge le dictionnaire au démarrage. Si le fichier est absent, inaccessible ou ne contient aucun mot valide, il affiche une erreur et s'arrête.
+Les deux fichiers de données doivent se trouver dans le répertoire
+depuis lequel le programme est exécuté, car leurs chemins sont définis
+relativement au répertoire courant.
 
-## 9. Arborescence attendue du dépôt
+## 9. Contenu du projet
 
-```text
+Le dépôt contient les fichiers suivants :
+
+``` text
 Duel-des-mots/
+│
 ├── duel_des_mots.c
 ├── dictionnaire.txt
-├── scores.txt          # créé / alimenté lors des sauvegardes
+├── scores.txt
 └── README.md
 ```
 
-- `duel_des_mots.c` : code source ;
-- `dictionnaire.txt` : dictionnaire nécessaire au démarrage ;
-- `scores.txt` : historique des scores, créé ou alimenté par le programme ;
-- `README.md` : présentation, documentation et instructions d'exécution.
+-   `duel_des_mots.c` : code source de l'application.
+-   `dictionnaire.txt` : base de mots utilisée pendant les parties.
+-   `scores.txt` : résultats sauvegardés des joueurs.
+-   `README.md` : documentation du projet, de ses fonctionnalités et de
+    son utilisation.
 
-## 10. Fiabilité et contrôles présents
+## 10. Conclusion
 
-Le code comporte plusieurs contrôles liés aux consignes générales :
+Le projet **Duel des mots** met en pratique plusieurs notions
+fondamentales de la programmation en langage C, notamment les structures
+de données dynamiques, les fonctions, les pointeurs, les algorithmes de
+recherche, la gestion des fichiers et la mémoire dynamique.
 
-- validation des choix numériques des menus ;
-- contrôle des saisies de mots et normalisation en majuscules ;
-- vérification de la disponibilité de chaque lettre et de sa quantité ;
-- refus des mots absents du dictionnaire ou déjà trouvés par le même joueur ;
-- refus des doublons lors de l'insertion dans l'ABR ;
-- vérification des échecs d'allocation dans les fonctions de création ;
-- vérification de l'ouverture et de l'écriture des fichiers de sauvegarde ;
-- libération des listes et de l'arbre à la fin de leur utilisation.
+L'utilisation combinée d'une liste chaînée, d'une pile, d'une file et
+d'un arbre binaire de recherche permet de répondre à différents besoins
+du jeu avec des structures adaptées.
 
-Les fichiers de données doivent respecter les formats indiqués dans cette documentation.
+Les modules complémentaires, notamment le système d'indices et le
+solveur automatique, apportent une réelle valeur ajoutée au
+fonctionnement initial du jeu.
 
-## 11. Conclusion
-
-**Duel des mots** réalise les cinq modules obligatoires du sujet 05 et ajoute plusieurs fonctionnalités complémentaires : indices, solveur, classement persistant et gestion du dictionnaire. La liste chaînée répond aux besoins de stockage dynamique des mots trouvés et des scores, tandis que l'ABR organise le dictionnaire et permet sa recherche et sa consultation alphabétique.
-
-La documentation décrit volontairement les mécanismes réellement présents dans le code : notamment le tirage cyclique, l'utilisation de deux structures avancées et l'absence de pile ou de file distincte.
+Ce projet constitue ainsi une application interactive qui combine
+logique de jeu, organisation des données et persistance des
+informations.
